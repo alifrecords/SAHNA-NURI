@@ -980,14 +980,18 @@
         if (b.lim && f.addr + k > b.lim) return; // eski patch banki — undan keyingi kanallarga tegmaydi
         const v = m.get(f.addr + k); if (v == null) return;
         if (PARAM_ROLE[ch.r]) p[PARAM_ROLE[ch.r]] = v;
-        else if (ch.r === 'panF' || ch.r === 'tiltF') fine[ch.r] = v;
+        else if (ch.r === 'panF' || ch.r === 'tiltF') fine[ch.r] = [k, v];
         else {
           (p.raw = p.raw || {})[k] = v;
           if (ch.r === 'cwheel') { const n = Object.entries(pr.wheel || DEF_WHEEL).find(([, x]) => x === v); if (n) p.col = n[0]; }
         }
       });
-      if (p.pan != null && fine.panF != null) p.pan += fine.panF / 256;
-      if (p.tilt != null && fine.tiltF != null) p.tilt += fine.tiltF / 256;
+      // 16-bit: asosiy kanal ham bankda bo'lsa — aniq qiymatga qo'shiladi; faqat aniq (fine) kanal bo'lsa — o'zi chiqadi,
+      // asosiy pan/tilt'ga tegmaydi (FreeStyler'dagidek)
+      for (const [fr, co] of [['panF', 'pan'], ['tiltF', 'tilt']]) {
+        const x = fine[fr]; if (!x) continue;
+        if (p[co] != null) p[co] += x[1] / 256; else (p.raw = p.raw || {})[x[0]] = x[1];
+      }
       if (Object.keys(p).length) out[f.id] = p;
     }
     return out;
