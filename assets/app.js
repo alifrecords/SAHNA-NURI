@@ -958,11 +958,13 @@
   function loadBankLib() {
     if (bank.loaded) return;
     bank.loaded = true;
-    // 1) Chases.rar banklari; 2) ANDIJAN2026.3.fbf zaxirasidagi spektakl banklari (alohida bo'lim, faqat 1–179 kanal)
-    const get = (u) => fetch(u).then((r) => r.json()).then((j) => (j.banks || []).map((x) => (j.sec ? { ...x, sec: j.sec, lim: j.lim } : x))).catch(() => []);
-    Promise.all([get('/assets/banks-andijan.json'), get('/assets/banks-andijan-2026.json')]).then(([a, c]) => {
-      if (!a.length && !c.length) { bank.loaded = false; return; }
-      bank.lib = [...a, ...c]; renderBanks();
+    // 1) Chases.rar banklari; 2) ANDIJAN2026.3.fbf zaxirasidagi spektakl banklari (alohida bo'lim, faqat 1–179 kanal);
+    // 3) Bobur Mirzo.fbf zaxirasi (hozirgi 35 chiroqli patch, cheklovsiz)
+    const get = (u) => fetch(u).then((r) => r.json()).then((j) => (j.banks || []).map((x) => (j.sec ? { ...x, sec: j.sec, lim: j.lim, src: j.src } : x))).catch(() => []);
+    Promise.all([get('/assets/banks-andijan.json'), get('/assets/banks-bobur-mirzo.json'), get('/assets/banks-andijan-2026.json')]).then((r) => {
+      const all = r.flat();
+      if (!all.length) { bank.loaded = false; return; }
+      bank.lib = all; renderBanks();
     });
   }
   const allBanks = () => [...userBanks().map((b) => ({ ...b, f: b.f || 'Mening banklarim', mine: true })), ...bank.lib];
@@ -1020,7 +1022,7 @@
       // Spektakl papkalari ko'p — ular boshida yig'iq turadi
       const open = q || (F.sec ? bank.open[F.f] === true : bank.open[F.f] !== false);
       let head = '';
-      if (F.sec && secShown !== F.sec) { secShown = F.sec; const n = list.filter((x) => x.sec === F.sec).length; head = `<div class="bank-sec" title="FreeStyler zaxirasi (ANDIJAN2026.3.fbf). Banklar faqat 1–179 kanalni boshqaradi — o'sha paytdagi 25 ta chiroq.">📦 <b>${esc(F.sec)}</b> <span>${n}</span></div>`; }
+      if (F.sec && secShown !== F.sec) { secShown = F.sec; const n = list.filter((x) => x.sec === F.sec).length; const src = (list.find((x) => x.sec === F.sec) || {}).src || 'FreeStyler zaxirasi'; head = `<div class="bank-sec" title="${esc(src.replace(/^FreeStyler X2 · /, 'FreeStyler zaxirasi: '))}${F.lim ? `. Banklar faqat 1–${F.lim} kanalni boshqaradi — o'sha paytdagi chiroqlar.` : '. Hozirgi 35 ta chiroqqa mos.'}">📦 <b>${esc(F.sec)}</b> <span>${n}</span></div>`; }
       return `${head}<details class="bank-f ${F.sec ? 'sp' : ''}" data-bf="${esc(F.f)}" ${open ? 'open' : ''}><summary>${esc(F.f)}${F.lim ? `<em class="bk-lim" title="Faqat 1–${F.lim} kanal">1–${F.lim}</em>` : ''} <span>${F.list.length}</span></summary><div class="bank-items">${F.list.map((b) => {
         const d = bankDots(b);
         return `<div class="bank-it ${b.mine ? 'mine' : ''}" draggable="true" data-bk="${b.id}" role="button" tabindex="0" title="${esc(b.n)} · ${d.n} ta chiroq — bosing: yuklash, sudrang: sahnaga">

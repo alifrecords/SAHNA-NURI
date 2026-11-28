@@ -154,6 +154,18 @@ Bitta sahnada har chiroq alohida pozitsiyada turishi mumkin — programmer har c
 
 Botdagi admin buyruqlari: `/kutilayotgan` · `/kod PR` · `/karta 8600123412341234 Ism Familiya`
 
+## 11. Banklar — FreeStyler'dan ko'chirilganlar
+
+Pult → **BANKLAR** paneli. FreeStyler `.chb` fayllari (chase/bank) DMX qiymatlari bilan ko'chirilgan:
+
+| Fayl | Manba | Bo'lim | Soni |
+|---|---|---|---|
+| `assets/banks-andijan.json` | Chases papkasi (Umumiy, adija, alex, Bobur Mirzo, Bobur Mirzo2 Proekciya, tilla joja) | — | 188 |
+| `assets/banks-bobur-mirzo.json` | `Bobur Mirzo.fbf` zaxirasi, hozirgi 35 chiroqli patch | Bobur Mirzo · yangi zaxira | 44 |
+| `assets/banks-andijan-2026.json` | `ANDIJAN2026.3.fbf` zaxirasi, eski 25 chiroqli patch — faqat 1–179 kanal | Spektakllar · fevral 2026 | 365 |
+
+Bo'sh (hamma kanal 0) banklar va aynan bir xil nusxalar olinmagan.
+
 ## Xavfsizlik
 
 - Sinov tugaganda chiroqlar **oʻchmaydi** — oxirgi holatda qoladi, faqat boshqaruv toʻxtaydi (spektakl oʻrtasida sahna qorongʻi boʻlib qolmasligi uchun).
