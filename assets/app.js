@@ -36,6 +36,16 @@
     { id: 'kamalak', n: 'Kamalak' }, { id: 'doira', n: 'Doira' }, { id: 'tolqin', n: 'Toʻlqin' },
   ];
   const DEF_WHEEL = { Oq: 0, Qizil: 9, 'Toʻq sariq': 18, Sariq: 27, Yashil: 36, 'Koʻk': 54, Binafsha: 63, Pushti: 72, 'Iliq oq': 90 };
+  // Led Beam 300W rang g'ildiragi: oq + 12 rang, har ~11 DMX qadamda (FreeStyler banklaridagi 12, 34, 46, 68, 78, 100… qiymatlari
+  // shu uyalarga tushadi). Uya o'rtasi yuboriladi — chegaradagi "yarim rang" chiqmasligi uchun.
+  const WHEEL_SLOTS = [0, 14, 25, 36, 47, 58, 69, 80, 91, 102, 113, 124, 135];
+  // Tasdiqlangan: 0 = oq, 1-uya = qizil (FreeStyler "red" banki), 2-uya = ko'k (sahnada ko'rilgan). Qolganlari — RANGLARNI O'RGATISH.
+  const BEAM_WHEEL = () => ({ Oq: 0, Qizil: 14, 'Koʻk': 25 });
+  // G'ildirakda bo'lishi mumkin bo'lgan qo'shimcha ranglar (faqat rang g'ildiragi uchun)
+  const WHEEL_EXTRA = [
+    { n: 'Havorang', hex: '#38BDF8' }, { n: 'Och yashil', hex: '#A3E635' }, { n: 'Firuza', hex: '#2DD4BF' },
+    { n: 'Lavanda', hex: '#C4B5FD' }, { n: 'Magenta', hex: '#D946EF' }, { n: 'Toʻq koʻk', hex: '#1E3A8A' },
+  ];
   // Chiroq modellari rasmlari (o'zimiz chizgan vektor; "L" — yonadigan linza/LED qismlari)
   const ICONS = {
     par: `<g class="body"><path d="M14 12h30l6 4v16l-6 4H14z"/><path d="M50 18h4v12h-4"/><path d="M28 36v6M20 42h18"/></g>
@@ -66,6 +76,14 @@
     if ((pr.ch || []).length > 8 && (pr.ch || []).every((x) => x.r === 'dim')) return 'dimmer';
     return 'par2';
   }
+  const wheelColors = () => [...COLORS.map(({ n, hex }) => ({ n, hex })), ...WHEEL_EXTRA];
+  const colorHex = (n) => (wheelColors().find((x) => x.n === n) || {}).hex;
+  // DMX qiymati → g'ildirakdagi rang nomi (aniq teng bo'lmasa ham — eng yaqin uya, ±5 ichida)
+  function wheelName(pr, v) {
+    let best = null, bd = 6;
+    for (const [n, x] of Object.entries(pr.wheel || DEF_WHEEL)) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = n; } }
+    return best;
+  }
   const iconSvg = (k) => `<svg class="fxi" viewBox="0 0 64 48" aria-hidden="true">${ICONS[k] || ICONS.par2}</svg>`;
   const c = (n, r, d = 0) => ({ n, r, d });
 
@@ -73,7 +91,7 @@
   // Kanal nomlari va tartibi FreeStyler'ning o'z .fxt fayllaridan (Fixtures papkasi) olingan.
   // "Ochiq" qiymatlar FreeStyler'dagi highlight qiymatlariga mos (strob 0, shutter 255).
   const fx0 = (n, d = 0) => c(n, 'fixed', d);
-  const PROF_REV = 4;
+  const PROF_REV = 5;
   const DEFAULT_PROFILES = () => ({
     fs_propar8: { name: 'ProPar8 (8 kanal)', group: 'ProPar8',
       ch: [c('Lamp', 'dim'), c('Red', 'r'), c('Green', 'g'), c('Blue', 'b'), c('WW (iliq oq)', 'w'), c('Strobe', 'strobe', 0), fx0('Func Macro'), fx0('Func')] },
@@ -87,7 +105,7 @@
       ch: [c('Lamp', 'dim'), fx0('W (iliq oq)', 255), fx0('C (sovuq oq)', 255), c('Strobe', 'strobe', 0)] },
     // Led Beam: Strobe = shutter — 0 bo'lsa shutter YOPIQ (nur chiqmaydi). FreeStyler banklarida nur yonganda
     // doim 255 (ochiq); Zoom/Focus ham 255 — FreeStyler'dagi odatiy qiymat.
-    fs_beam18: { name: 'Led Beam 300W (18 kanal)', group: 'Led Beam', wheel: { ...DEF_WHEEL }, panRange: 540, tiltRange: 270,
+    fs_beam18: { name: 'Led Beam 300W (18 kanal)', group: 'Led Beam', wheel: BEAM_WHEEL(), panRange: 540, tiltRange: 270,
       ch: [c('Pan', 'pan', 128), c('Pan 16bit', 'panF'), c('Tilt', 'tilt', 128), c('Tilt 16bit', 'tiltF'), c('Strobe', 'strobe', 255),
         c('Dimmer', 'dim'), c('Color1', 'cwheel'), c('Gobo1', 'gobo'), fx0('Gobo2'), fx0('Gobo3'), fx0('Prism'), fx0('PrismRot.'),
         fx0('Frost'), fx0('Zoom', 255), fx0('Focus', 255), fx0('Reset'), fx0('Effect'), fx0('EffectSpeed')] },
@@ -144,6 +162,8 @@
     if (rev < 4 && bm && Array.isArray(bm.ch)) bm.ch.forEach((ch) => {
       if ((ch.r === 'strobe' || /^(Zoom|Focus)$/.test(ch.n)) && !ch.d) ch.d = 255;
     });
+    // rev 5: Led Beam rang g'ildiragi taxminiy edi (Sariq=27 → ko'k chiqardi). Qo'lda o'zgartirilmagan bo'lsa — haqiqiy uyalar
+    if (rev < 5 && bm && JSON.stringify(bm.wheel || DEF_WHEEL) === JSON.stringify(DEF_WHEEL)) bm.wheel = BEAM_WHEEL();
     show.profRev = PROF_REV;
     try { localStorage.setItem(SHOW_KEY, JSON.stringify(show)); } catch (_) {}
   }
@@ -522,7 +542,7 @@
       return `rgb(${Math.round(R / m * 255)},${Math.round(G / m * 255)},${Math.round(B / m * 255)})`;
     }
     const cw = at('cwheel');
-    if (cw != null) { const n = Object.entries(pr.wheel || DEF_WHEEL).find(([, v]) => v === cw); const c = n && COLORS.find((x) => x.n === n[0]); return c ? c.hex : '#FFFFFF'; }
+    if (cw != null) return colorHex(wheelName(pr, cw)) || '#FFFFFF';
     return '#FFE7B0';
   }
   $('#fixtureBtns').addEventListener('click', (e) => {
@@ -990,7 +1010,7 @@
         else if (ch.r === 'panF' || ch.r === 'tiltF') fine[ch.r] = [k, v];
         else {
           (p.raw = p.raw || {})[k] = v;
-          if (ch.r === 'cwheel') { const n = Object.entries(pr.wheel || DEF_WHEEL).find(([, x]) => x === v); if (n) p.col = n[0]; }
+          if (ch.r === 'cwheel') { const n = wheelName(pr, v); if (n) p.col = n; } // xom qiymat qoladi — FreeStyler'dagi aniq chiqish
         }
       });
       // 16-bit: asosiy kanal ham bankda bo'lsa — aniq qiymatga qo'shiladi; faqat aniq (fine) kanal bo'lsa — o'zi chiqadi,
@@ -1283,7 +1303,7 @@
     if (ch.r === 'dim') return Math.round(v / 2.55) + '%';
     if (ch.r === 'pan') return Math.round((v / 255 - 0.5) * (pr.panRange || 540)) + '°';
     if (ch.r === 'tilt') return Math.round((v / 255 - 0.5) * (pr.tiltRange || 270)) + '°';
-    if (ch.r === 'cwheel') { const n = Object.entries(pr.wheel || DEF_WHEEL).find(([, x]) => x === v); return n ? n[0] : ''; }
+    if (ch.r === 'cwheel') return wheelName(pr, v) || '';
     return '';
   }
   function outColor(f, p) {
@@ -1292,7 +1312,7 @@
       const w = hasRole(pr, 'w') ? (p.w || 0) * 0.6 : 0;
       return `rgb(${Math.min(255, p.r + w) | 0},${Math.min(255, p.g + w) | 0},${Math.min(255, p.b + w) | 0})`;
     }
-    if (hasRole(pr, 'cwheel')) return (COLORS.find((c) => c.n === p.col) || COLORS[7]).hex;
+    if (hasRole(pr, 'cwheel')) return ((pr.wheel || DEF_WHEEL)[p.col] != null && colorHex(p.col)) || '#FFFFFF';
     return '#FFF4D6';
   }
   /* ================= GOBO =================
@@ -1363,6 +1383,62 @@
     });
     setTimeout(() => ov.querySelector('#gpName').focus(), 30);
   }
+  /* ---- Rang g'ildiragini o'rgatish ----
+     Uyalar ketma-ket yuboriladi (beam'lar to'liq yorqin, shutter ochiq) — operator sahnada ko'rgan rangni bosadi.
+     Natija profilga yoziladi: shu turdagi barcha chiroqlarda tugmalar aniq rang beradi. */
+  function wheelTeach(prKey) {
+    const pr = show.profiles[prKey]; if (!pr) return;
+    const cwK = pr.ch.findIndex((x) => x.r === 'cwheel'), dimK = pr.ch.findIndex((x) => x.r === 'dim'), stK = pr.ch.findIndex((x) => x.r === 'strobe');
+    if (cwK < 0) return;
+    const fx = show.fixtures.filter((f) => f.prof === prKey); // hammasi bir xil g'ildirak — sahnada yaxshi ko'rinadi
+    const cur = pr.wheel || DEF_WHEEL;
+    const slots = WHEEL_SLOTS.map((v) => ({ v, n: Object.keys(cur).find((n) => Math.abs(cur[n] - v) <= 5) || null }));
+    let i = 0;
+    const send = () => fx.forEach((f) => {
+      const o = (chTest[f.id] = chTest[f.id] || {});
+      o[cwK] = slots[i].v; if (dimK >= 0) o[dimK] = 255; if (stK >= 0) o[stK] = pr.ch[stK].d || 255;
+    });
+    const stop = () => fx.forEach((f) => { const o = chTest[f.id]; if (!o) return; [cwK, dimK, stK].forEach((k) => delete o[k]); if (!Object.keys(o).length) delete chTest[f.id]; });
+    const ov = document.createElement('div'); ov.className = 'gpick-ov';
+    const draw = () => {
+      const s = slots[i];
+      ov.innerHTML = `<div class="gpick wteach" role="dialog" aria-label="Rang gʻildiragini oʻrgatish">
+        <h3>🎨 Rang gʻildiragi · ${i === 0 ? 'Ochiq' : i + '-uya'} (DMX <b>${s.v}</b>) · ${i + 1}/${slots.length}</h3>
+        <p class="muted small">${fx.length} ta ${esc(pr.name)} hozir shu uyada toʻliq yonib turibdi. Sahnada qaysi rang koʻrinyapti — oʻshani bosing.</p>
+        <div class="wt-slots">${slots.map((x, j) => `<button class="wt-s ${j === i ? 'cur' : ''}" data-wj="${j}" type="button" title="DMX ${x.v}" style="--c:${(x.n && colorHex(x.n)) || 'transparent'}">${j}</button>`).join('')}</div>
+        <div class="wt-cols">${wheelColors().map((c) => `<button class="wt-c ${s.n === c.n ? 'on' : ''}" data-wn="${esc(c.n)}" type="button"><span style="background:${c.hex}"></span>${esc(c.n)}</button>`).join('')}
+          <button class="wt-c ${s.n == null ? 'on' : ''}" data-wn="" type="button"><span class="none"></span>Boshqa / yarim rang</button></div>
+        <div class="wt-nudge"><span class="muted small">Rang ikkiga boʻlinib koʻrinsa — siljiting:</span><button class="btn sm" data-wv="-1" type="button">◀ −1</button><button class="btn sm" data-wv="1" type="button">+1 ▶</button></div>
+        <div class="gpick-b"><button class="btn sm" data-wa="prev" type="button" ${i ? '' : 'disabled'}>◀ OLDINGI</button><button class="btn sm" data-wa="x" type="button">BEKOR</button><button class="btn sm go2" data-wa="${i < slots.length - 1 ? 'next' : 'ok'}" type="button">${i < slots.length - 1 ? 'KEYINGI ▶' : 'SAQLASH ✓'}</button></div>
+        <button class="btn sm wt-save" data-wa="ok" type="button">HOZIRGACHA BELGILANGANINI SAQLASH</button></div>`;
+      send();
+    };
+    const close = () => { stop(); ov.remove(); };
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) return close();
+      const j = e.target.closest('[data-wj]'), n = e.target.closest('[data-wn]'), v = e.target.closest('[data-wv]'), a = e.target.closest('[data-wa]');
+      if (j) { i = +j.dataset.wj; return draw(); }
+      if (n) {
+        const name = n.dataset.wn || null;
+        if (name) slots.forEach((x) => { if (x.n === name) x.n = null; });
+        slots[i].n = name;
+        if (i < slots.length - 1) i++;
+        return draw();
+      }
+      if (v) { slots[i].v = clamp(slots[i].v + +v.dataset.wv, 0, 255); return draw(); }
+      if (!a) return;
+      if (a.dataset.wa === 'prev') { i = Math.max(0, i - 1); return draw(); }
+      if (a.dataset.wa === 'next') { i = Math.min(slots.length - 1, i + 1); return draw(); }
+      if (a.dataset.wa === 'ok') {
+        const w = {}; slots.forEach((x) => { if (x.n) w[x.n] = x.v; });
+        if (w.Oq == null) w.Oq = 0;
+        pr.wheel = w; save(); toast(`Rang gʻildiragi saqlandi: ${Object.keys(w).length} ta rang`);
+        renderProfiles(); renderAllPult();
+      }
+      close(); renderProgrammer(); renderInsp();
+    });
+    document.body.appendChild(ov); draw();
+  }
   // Ro'paradan ko'rinish uchun: chiroqqa hozir ketayotgan gobo (ochiq bo'lmagani)
   function goboOut(f) {
     for (const w of goboWheels(f)) { const it = goboAt(w, buf[f.addr - 1 + w.k] || 0); if (it.def !== 'open') return it.key; }
@@ -1428,7 +1504,7 @@
         <button class="btn sm" data-iq="rel" type="button" title="Shu chiroq uchun programmerdagi oʻzgarishlarni olib tashlash">TOZALASH</button>
       </div>
       ${rgb ? `<div class="insp-sw">${COLORS.map((c, i) => `<button class="sw-b ${p.col === c.n && prog.vals[f.id]?.col ? 'on' : ''}" data-ic="${i}" type="button" title="${esc(c.n)}" style="--c:${c.hex}"></button>`).join('')}</div>` : ''}
-      ${wheel ? `<div class="insp-sw wheel" title="Rang gʻildiragi">${wheel.map(([n, v]) => { const c = COLORS.find((x) => x.n === n); return `<button class="sw-b ${p.col === n ? 'on' : ''}" data-iw="${esc(n)}" type="button" title="${esc(n)} · ${v}" style="--c:${c ? c.hex : '#888'}"></button>`; }).join('')}</div>` : ''}
+      ${wheel ? `<div class="insp-sw wheel" title="Rang gʻildiragi">${wheel.sort((a, b) => a[1] - b[1]).map(([n, v]) => `<button class="sw-b ${p.col === n ? 'on' : ''}" data-iw="${esc(n)}" type="button" title="${esc(n)} · ${v}" style="--c:${colorHex(n) || '#888'}"></button>`).join('')}<button class="btn sm wt-btn" data-iq="teach" type="button" title="Gʻildirakdagi har bir rangni sahnaga qarab belgilash">🎨 RANGLARNI OʻRGATISH</button></div>` : ''}
       ${mover ? `<div class="insp-xy-w">
         <div class="insp-xy" id="inspXY" role="slider" tabindex="0" aria-label="Pan va Tilt" aria-valuetext="Pan ${Math.round(p.pan)}, Tilt ${Math.round(p.tilt)}">
           <i class="xy-c"></i><i class="xy-h"></i><i class="xy-v"></i>
@@ -1528,6 +1604,7 @@
       else if (a === 'off') setParam(ids, 'dim', 0);
       else if (a === 'center') { setParam(ids, 'pan', 128); setParam(ids, 'tilt', 128); }
       else if (a === 'rel') ids.forEach((id) => delete prog.vals[id]);
+      else if (a === 'teach') { wheelTeach(f.prof); return; }
       else if (a === 'hl') {
         ids.forEach((id) => {
           const o = (prog.vals[id] = prog.vals[id] || {});
@@ -1776,7 +1853,7 @@
         <td><button class="btn x" data-cx="${i}" type="button" aria-label="Kanalni oʻchirish">✕</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="grid3"><button class="btn" id="chAdd" type="button">+ KANAL</button><button class="btn" id="profDup" type="button">NUSXA OLISH</button><button class="btn" id="profDel" type="button">PROFILNI OʻCHIRISH</button></div>
-      ${hasWheel ? `<h2>RANG GʻILDIRAGI QIYMATLARI (0–255)</h2><div class="wheel">${COLORS.map((x) => `<label><span class="sw" style="background:${x.hex};border-color:#ccc"></span>${esc(x.n)}<input type="number" min="0" max="255" data-wh="${esc(x.n)}" value="${(p.wheel || DEF_WHEEL)[x.n] ?? 0}"></label>`).join('')}</div>` : ''}
+      ${hasWheel ? `<h2>RANG GʻILDIRAGI QIYMATLARI (0–255)</h2><p class="muted small">Boʻsh qoldirilgan rang gʻildirakda yoʻq — tugmasi chiqmaydi. Oson yoʻli: Pult → chiroq sozlamalari → 🎨 RANGLARNI OʻRGATISH.</p><div class="wheel">${wheelColors().map((x) => `<label><span class="sw" style="background:${x.hex};border-color:#ccc"></span>${esc(x.n)}<input type="number" min="0" max="255" data-wh="${esc(x.n)}" value="${(p.wheel || DEF_WHEEL)[x.n] ?? ''}"></label>`).join('')}</div>` : ''}
       <p class="muted small">„Shutter / Strob“ uchun standart qiymat — chiroq yorugʻlik chiqaradigan „ochiq“ holat. Chiroq yonmasa, qoʻllanmadan shu qiymatni tekshiring.</p>`;
   }
   $('#profList').addEventListener('click', (e) => { const b = e.target.closest('[data-pk]'); if (b) { profSel = b.dataset.pk; renderProfiles(); } });
@@ -1787,7 +1864,7 @@
     if (d.cn != null) p.ch[+d.cn].n = t.value.slice(0, 30);
     if (d.cr != null) p.ch[+d.cr].r = t.value;
     if (d.cd != null) p.ch[+d.cd].d = clamp(+t.value || 0, 0, 255);
-    if (d.wh != null) { p.wheel = p.wheel || { ...DEF_WHEEL }; p.wheel[d.wh] = clamp(+t.value || 0, 0, 255); }
+    if (d.wh != null) { p.wheel = p.wheel || { ...DEF_WHEEL }; if (t.value === '') delete p.wheel[d.wh]; else p.wheel[d.wh] = clamp(+t.value || 0, 0, 255); }
     save(); renderProfiles(); renderPatch(); renderAllPult();
   });
   $('#profEdit').addEventListener('click', (e) => {
