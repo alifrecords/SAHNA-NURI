@@ -73,7 +73,7 @@
   // Kanal nomlari va tartibi FreeStyler'ning o'z .fxt fayllaridan (Fixtures papkasi) olingan.
   // "Ochiq" qiymatlar FreeStyler'dagi highlight qiymatlariga mos (strob 0, shutter 255).
   const fx0 = (n, d = 0) => c(n, 'fixed', d);
-  const PROF_REV = 3;
+  const PROF_REV = 4;
   const DEFAULT_PROFILES = () => ({
     fs_propar8: { name: 'ProPar8 (8 kanal)', group: 'ProPar8',
       ch: [c('Lamp', 'dim'), c('Red', 'r'), c('Green', 'g'), c('Blue', 'b'), c('WW (iliq oq)', 'w'), c('Strobe', 'strobe', 0), fx0('Func Macro'), fx0('Func')] },
@@ -85,10 +85,12 @@
       ch: [fx0('Focus'), c('Dimmer', 'dim'), c('Strobe', 'strobe', 0), fx0('W (iliq oq)', 255), fx0('C (sovuq oq)', 255)] },
     fs_propar2: { name: 'Propar2 4 (4 kanal)', group: 'Propar2',
       ch: [c('Lamp', 'dim'), fx0('W (iliq oq)', 255), fx0('C (sovuq oq)', 255), c('Strobe', 'strobe', 0)] },
+    // Led Beam: Strobe = shutter — 0 bo'lsa shutter YOPIQ (nur chiqmaydi). FreeStyler banklarida nur yonganda
+    // doim 255 (ochiq); Zoom/Focus ham 255 — FreeStyler'dagi odatiy qiymat.
     fs_beam18: { name: 'Led Beam 300W (18 kanal)', group: 'Led Beam', wheel: { ...DEF_WHEEL }, panRange: 540, tiltRange: 270,
-      ch: [c('Pan', 'pan', 128), c('Pan 16bit', 'panF'), c('Tilt', 'tilt', 128), c('Tilt 16bit', 'tiltF'), c('Strobe', 'strobe', 0),
+      ch: [c('Pan', 'pan', 128), c('Pan 16bit', 'panF'), c('Tilt', 'tilt', 128), c('Tilt 16bit', 'tiltF'), c('Strobe', 'strobe', 255),
         c('Dimmer', 'dim'), c('Color1', 'cwheel'), c('Gobo1', 'gobo'), fx0('Gobo2'), fx0('Gobo3'), fx0('Prism'), fx0('PrismRot.'),
-        fx0('Frost'), fx0('Zoom'), fx0('Focus'), fx0('Reset'), fx0('Effect'), fx0('EffectSpeed')] },
+        fx0('Frost'), fx0('Zoom', 255), fx0('Focus', 255), fx0('Reset'), fx0('Effect'), fx0('EffectSpeed')] },
     fs_front12: { name: 'Front Light 800W (12 kanal)', group: 'Front Light', panRange: 540, tiltRange: 270,
       ch: [c('Pan', 'pan', 128), c('Pan 16bit', 'panF'), c('Tilt', 'tilt', 128), c('Tilt 16bit', 'tiltF'), fx0('PanTilt Speed'),
         // FreeStyler: dimmer = 6-kanal; Lamp (7) — lampa yoqish, 255 = yoniq (doim yoqiq turadi, blackout'da ham o'chmaydi)
@@ -135,8 +137,13 @@
   if ((show.profRev || 0) < PROF_REV) {
     const D = DEFAULT_PROFILES(), rev = show.profRev || 0;
     // rev 2: barcha fs_* profillar; rev 3: faqat Front Light (boshqa profillardagi sozlashlar saqlanadi)
-    const keys = rev < 2 ? Object.keys(D) : ['fs_front12'];
+    const keys = rev < 2 ? Object.keys(D) : rev < 3 ? ['fs_front12'] : [];
     for (const k of keys) if (show.profiles[k]) show.profiles[k] = D[k];
+    // rev 4: Led Beam shutter yopiq (0) edi — faqat eski 0 qiymatlar ochiladi, boshqa sozlashlar (rang, gobo) saqlanadi
+    const bm = show.profiles.fs_beam18;
+    if (rev < 4 && bm && Array.isArray(bm.ch)) bm.ch.forEach((ch) => {
+      if ((ch.r === 'strobe' || /^(Zoom|Focus)$/.test(ch.n)) && !ch.d) ch.d = 255;
+    });
     show.profRev = PROF_REV;
     try { localStorage.setItem(SHOW_KEY, JSON.stringify(show)); } catch (_) {}
   }
